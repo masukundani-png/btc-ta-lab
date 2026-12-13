@@ -1,0 +1,58 @@
+name: btcta-alert
+# Daily consensus-flip check. Needs repository secret BTCTA_WEBHOOK (Slack-format webhook URL).
+on:
+  schedule:
+    - cron: "15 0 * * *"        # just after the UTC daily candle closes
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: print only, send nothing, save no state"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: btcta-alert            # never two runs racing on the state file
+  cancel-in-progress: false
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PAIRS: BTC-AUD BTC-EUR BTC-JPY BTC-ZAR
+      DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - name: Require the webhook secret (a missing one would silently swallow alerts)
+        if: env.DRY != 'true'
+        env:
+          HOOK: ${{ secrets.BTCTA_WEBHOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Repository secret BTCTA_WEBHOOK is not set (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install .
+      # Persist the state file between runs: restore the newest, save a fresh one every run.
+      - uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: btcta-state-never-matches
+          restore-keys: btcta-state-
+      - name: Check consensus
+        env:
+          BTCTA_WEBHOOK: ${{ secrets.BTCTA_WEBHOOK }}
+        run: |
+          EXTRA=""
+          if [ "$DRY" = "true" ]; then EXTRA="--dry-run"; fi
+          btcta alert --symbol $PAIRS --state state.json $EXTRA
+      - uses: actions/cache/save@v4
+        if: always() && env.DRY != 'true' && hashFiles('state.json') != ''
+        with:
+          path: state.json
+          key: btcta-state-${{ github.run_id }}
