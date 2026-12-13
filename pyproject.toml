@@ -1,0 +1,20 @@
+[project]
+name = "btc-ta-lab"
+version = "0.1.0"
+description = "Technical-trading-rule profitability toolkit for Bitcoin exchange rates (based on Masuku & Gopane, JCMS 2022)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "statsmodels", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+app = ["streamlit"]
+
+[project.scripts]
+btcta = "btcta.cli:main"
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["btcta"]

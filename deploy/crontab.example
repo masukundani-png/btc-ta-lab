@@ -1,0 +1,5 @@
+# Check once a day, shortly after the UTC daily candle closes. Edit paths, then: crontab -e
+# State lives in --state, so keep that file somewhere persistent.
+# Secrets via environment (cron has a minimal env): put them in the script or a 0600 env file.
+15 0 * * *  . $HOME/.btcta.env; $HOME/btc-ta-lab/.venv/bin/btcta alert --symbol BTC-AUD BTC-EUR BTC-JPY BTC-ZAR --state $HOME/.btcta/state.json >> $HOME/.btcta/alert.log 2>&1
+# ~/.btcta.env (chmod 600):   export BTCTA_WEBHOOK='https://hooks.slack.com/services/...'
