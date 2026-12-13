@@ -163,7 +163,20 @@ def test_correct_rules_end_to_end_and_bad_benchmark():
 
 
 # ---- dashboard ----
-def test_dashboard_runs_headless():
+@pytest.fixture
+def no_network(monkeypatch):
+    """Dashboard tests must never hit the network (its default source is live) nor reuse another test's cache."""
+    st = pytest.importorskip("streamlit")
+    st.cache_data.clear()
+    def offline(*a, **k):
+        raise data.FetchError("offline (test)")
+    monkeypatch.setattr(data, "fetch_prices", offline)
+    monkeypatch.setattr(data, "fetch_rf", offline)
+    yield
+    st.cache_data.clear()
+
+
+def test_dashboard_runs_headless(no_network):
     pytest.importorskip("streamlit")
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../btcta/app.py", default_timeout=120).run()
@@ -240,12 +253,8 @@ def test_cli_symbol_path_end_to_end(tmp_path, monkeypatch):
     assert out.exists() and "risk_adjusted&#x27;: True" in out.read_text()
 
 
-def test_dashboard_live_failure_shows_error_not_crash(monkeypatch):
-    pytest.importorskip("streamlit")
+def test_dashboard_live_failure_shows_error_not_crash(no_network):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(data, "CACHE_DIR", "/nonexistent-ro/x")  # force FetchError/OSError path is not needed; patch fetch directly
-    def boom(*a, **k): raise data.FetchError("offline")
-    monkeypatch.setattr(data, "fetch_prices", boom)
     at = AppTest.from_file("../btcta/app.py", default_timeout=60).run()
     assert not at.exception and len(at.sidebar.error) == 1
 
