@@ -81,6 +81,8 @@ def main(argv=None):  # returns an exit code for `alert`
     al.add_argument("--webhook", default=os.environ.get("BTCTA_WEBHOOK"), help="https webhook URL (or env BTCTA_WEBHOOK)")
     al.add_argument("--webhook-format", choices=["slack", "discord", "json"], default="slack")
     al.add_argument("--email-to", help="recipient; needs SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD/SMTP_FROM env vars")
+    al.add_argument("--github-issue", action="store_true",
+                    help="open a GitHub issue per flip (uses GITHUB_REPOSITORY + GITHUB_TOKEN; no extra secret in Actions)")
     al.add_argument("--state", default=alerts.STATE_FILE, help="state file (persist this between runs!)")
     al.add_argument("--notify-initial", action="store_true", help="also notify on the first run (no previous state)")
     al.add_argument("--dry-run", action="store_true", help="print only: no notifications, state not saved")
@@ -148,7 +150,11 @@ def _alert(a) -> int:
                         alerts.send_webhook(a.webhook, msg, a.webhook_format); delivered = True
                     if a.email_to:
                         alerts.send_email(a.email_to, f"[btcta] {sym} consensus -> {ev['to']}", msg); delivered = True
-                    if not a.webhook and not a.email_to:
+                    if a.github_issue:
+                        url = alerts.send_github_issue(os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
+                                                       msg.splitlines()[0], msg)
+                        print(f"[{sym}] opened {url}"); delivered = True
+                    if not a.webhook and not a.email_to and not a.github_issue:
                         delivered = True  # stdout is the channel
                     sent += delivered
                 except Exception as e:  # keep the OLD state so the flip is retried next run

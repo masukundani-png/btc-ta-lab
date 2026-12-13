@@ -100,3 +100,15 @@ def send_email(to: str, subject: str, text: str, env=os.environ, smtp_cls=smtpli
         if env.get("SMTP_USER"):
             s.login(env["SMTP_USER"], env.get("SMTP_PASSWORD", ""))
         s.send_message(msg)
+
+
+def send_github_issue(repo: str, token: str, title: str, body: str, opener=urllib.request.urlopen, timeout: int = 20) -> str:
+    """Open an issue via the REST API (in GitHub Actions: GITHUB_REPOSITORY + the built-in GITHUB_TOKEN, no user secret)."""
+    if not repo or "/" not in repo or not token:
+        raise RuntimeError("--github-issue needs GITHUB_REPOSITORY (owner/name) and GITHUB_TOKEN in the environment")
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/issues", json.dumps({"title": title, "body": body, "labels": ["consensus-flip"]}).encode(),
+                                 {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "Content-Type": "application/json"})
+    with opener(req, timeout=timeout) as r:
+        if getattr(r, "status", 201) >= 300:
+            raise RuntimeError(f"GitHub returned HTTP {r.status}")
+        return json.loads(r.read().decode()).get("html_url", "")

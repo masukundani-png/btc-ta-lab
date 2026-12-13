@@ -40,14 +40,12 @@ Each run computes the consensus (mean of the 24 rule signals), maps it to BULLIS
 - **First run** just records a baseline (`--notify-initial` to get a message anyway).
 - **Failure-safe:** if delivery fails, the old state is kept and exit code is 1, so the flip is retried next run. A failed fetch for one pair doesn't stop the others. State writes are atomic.
 - **State** is `~/.cache/btcta/alert_state.json` (`--state` to change); it must persist between runs.
-- Webhooks must be `https://`. Schedules: `deploy/crontab.example` (daily 00:15 UTC) and `.github/workflows/btcta-alert.yml` (runs daily on GitHub; uses a cache to persist state).
+- Webhooks must be `https://`. Schedules: `deploy/crontab.example` (daily 00:15 UTC) and `.github/workflows/btcta-alert.yml` (daily on GitHub, opens an issue on a flip).
 
-### Running the alerts on GitHub (enabled in this repo)
-1. Add a repository secret **`BTCTA_WEBHOOK`** (Settings → Secrets and variables → Actions) containing a Slack-format incoming-webhook URL.
-2. Test with Actions → *btcta-alert* → Run workflow (dry run is on by default: prints, sends nothing, saves no state).
-3. It then runs daily at 00:15 UTC for BTC-AUD/EUR/JPY/ZAR. The first real run records a baseline; later runs message only on a regime flip. A missing secret fails the run on purpose.
+### Running the alerts on GitHub (enabled in this repo, no secrets)
+`.github/workflows/btcta-alert.yml` runs daily at 00:15 UTC for BTC-AUD/EUR/JPY/ZAR. When a pair's regime flips it **opens a GitHub issue** (label `consensus-flip`) using the built-in `GITHUB_TOKEN`, so you get GitHub's normal notification; nothing private is stored, which makes it safe for a public repo. The first run records a baseline. To test: Actions → *btcta-alert* → Run workflow (dry run is on by default). If opening the issue fails, state isn't saved and the flip is retried next run.
 
-Notes: GitHub pauses scheduled workflows after 60 days without repo activity (re-enable in the Actions tab), and Actions caches expire after 7 days unused (daily runs keep it alive; if it lapses you just get a fresh baseline). Yahoo may rate-limit cloud IPs; a failed fetch fails the run so you notice.
+Notes: GitHub pauses scheduled workflows after 60 days without repo activity (re-enable in the Actions tab); Actions caches expire after 7 days unused (daily runs keep it alive, otherwise you just get a fresh baseline). Slack/Discord/email delivery still works from your own machine or cron via `--webhook` / `--email-to`.
 
 ## Live data
 `--symbol` fetches daily closes from Yahoo Finance's public chart endpoint (stdlib only, no API key): `BTC-USD`, `BTC-AUD`, `BTC-EUR`, `BTC-JPY` directly, and `BTC-ZAR` derived as BTC-USD × the USD/ZAR rate (`ZAR=X`; Yahoo has no direct BTC-ZAR, FX is forward-filled over weekends). `--market-symbol URTH` (iShares MSCI World ETF, a tradable proxy for the paper's MSCI index) and `--fetch-rf` (13-week T-bill `^IRX`) feed the risk-premium adjustment. Responses are cached in `~/.cache/btcta` for 6h (override with `BTCTA_CACHE`); if the network fails a stale cache is used with a warning, otherwise you get a clear error. Yahoo's endpoint is unofficial and can change or rate-limit; the parsing is isolated in `parse_yahoo_chart` so it's easy to fix. Yahoo's BTC history starts ~2014 and differs from the paper's IRESS/Bitcoincharts feeds, so numbers won't match the paper exactly.

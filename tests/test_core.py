@@ -366,3 +366,36 @@ def test_fetch_pair_direct_passthrough_and_derived_zar(monkeypatch):
     assert calls[1:] == ["BTC-USD", "ZAR=X"]
     assert zar.loc["2026-12-07"] == 100 * 18 and zar.loc["2026-12-08"] == 110 * 18        # ffilled FX
     assert zar.loc["2026-12-12"] == 120 * 19 and zar.loc["2026-12-13"] == 130 * 19
+
+
+def test_github_issue_payload_and_validation():
+    seen = {}
+    class R:
+        status = 201
+        def read(self): return b'{"html_url": "https://github.com/o/r/issues/1"}'
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    def op(req, timeout=0): seen["url"], seen["auth"], seen["body"] = req.full_url, req.get_header("Authorization"), json.loads(req.data); return R()
+    url = alerts.send_github_issue("o/r", "tok", "t", "b", opener=op)
+    assert url.endswith("/issues/1") and seen["url"] == "https://api.github.com/repos/o/r/issues"
+    assert seen["auth"] == "Bearer tok" and seen["body"]["title"] == "t"
+    with pytest.raises(RuntimeError):
+        alerts.send_github_issue("", "tok", "t", "b")
+
+
+def test_cli_github_issue_delivery_and_retry(tmp_path, monkeypatch):
+    up, down = _up_down()
+    cur = {"s": up}
+    monkeypatch.setattr(data, "fetch_pair", lambda sym, start, **k: cur["s"])
+    monkeypatch.setattr(alerts, "completed_days_only", lambda p, now=None: p)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r"); monkeypatch.setenv("GITHUB_TOKEN", "t")
+    st = str(tmp_path / "s.json"); base = ["alert", "--symbol", "BTC-AUD", "--state", st, "--github-issue"]
+    assert cli.main(base) == 0
+    cur["s"] = down
+    def boom(*a, **k): raise OSError("github down")
+    monkeypatch.setattr(alerts, "send_github_issue", boom)
+    assert cli.main(base) == 1 and alerts.load_state(st)["BTC-AUD"]["regime"] == "BULLISH"   # retried next run
+    issues = []
+    monkeypatch.setattr(alerts, "send_github_issue", lambda repo, tok, title, body: issues.append(title) or "u")
+    assert cli.main(base) == 0 and len(issues) == 1 and "BEARISH" in issues[0]
+    assert cli.main(base) == 0 and len(issues) == 1
