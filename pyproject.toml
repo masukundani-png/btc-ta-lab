@@ -2,7 +2,7 @@
 name = "btc-ta-lab"
 version = "0.1.0"
 description = "Technical-trading-rule profitability toolkit for Bitcoin exchange rates (based on Masuku & Gopane, JCMS 2022)"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["numpy", "pandas", "statsmodels", "scipy"]
 
 [project.optional-dependencies]
