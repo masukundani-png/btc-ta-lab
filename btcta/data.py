@@ -111,6 +111,26 @@ def fetch_prices(symbol: str, start: str = "2015-01-01", end: str | None = None,
         raise FetchError(f"Could not fetch {symbol} from Yahoo Finance: {e}") from e
 
 
+# Pairs Yahoo doesn't list directly are derived as BTC-USD x (USD -> quote currency FX rate).
+DERIVED = {"BTC-ZAR": "ZAR=X"}
+
+
+def fetch_pair(symbol: str, start: str = "2015-01-01", end: str | None = None, **kw) -> pd.Series:
+    """BTC price in a quote currency. Direct from Yahoo where listed, else BTC-USD x FX (e.g. BTC-ZAR).
+
+    The FX series only has weekday quotes, so it is forward-filled onto crypto's 7-day calendar.
+    """
+    if symbol not in DERIVED:
+        return fetch_prices(symbol, start, end=end, **kw)
+    usd = fetch_prices("BTC-USD", start, end=end, **kw)
+    fx = fetch_prices(DERIVED[symbol], start, end=end, **kw)
+    fx = fx.reindex(usd.index.union(fx.index)).ffill().reindex(usd.index)
+    out = (usd * fx).dropna().rename("price")
+    if out.empty:
+        raise FetchError(f"No overlapping BTC-USD and {DERIVED[symbol]} data for {symbol}")
+    return out
+
+
 def fetch_rf(start: str = "2015-01-01", end: str | None = None, **kw) -> float:
     """Average annual risk-free rate over the period, as a decimal (0.04 = 4%), from the 13-week T-bill yield."""
     return float(fetch_prices(RF_SYMBOL, start, end, positive=False, **kw).mean() / 100.0)

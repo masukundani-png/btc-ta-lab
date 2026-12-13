@@ -19,7 +19,7 @@ rf_live = None
 
 @st.cache_data(ttl=3600, show_spinner="Fetching live prices…")
 def fetch(symbol, start):
-    return data.fetch_prices(symbol, start)
+    return data.fetch_pair(symbol, start)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)

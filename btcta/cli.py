@@ -34,7 +34,7 @@ def _load(a) -> tuple[pd.Series, pd.Series | None]:
         return data.synthetic_prices(), None
     if getattr(a, "symbol", None):
         try:
-            prices = data.fetch_prices(a.symbol, a.start)
+            prices = data.fetch_pair(a.symbol, a.start)
             mk = getattr(a, "market_symbol", None)
             market = data.fetch_prices(mk, a.start) if mk else None
             if getattr(a, "fetch_rf", False):
@@ -121,7 +121,7 @@ def _alert(a) -> int:
     state, failures, sent = alerts.load_state(a.state), 0, 0
     for sym in a.symbol:
         try:
-            prices = alerts.completed_days_only(data.fetch_prices(sym, a.start))
+            prices = alerts.completed_days_only(data.fetch_pair(sym, a.start))
             if len(prices) < 210:
                 raise data.FetchError(f"only {len(prices)} completed days for {sym}; need >= 210")
             ev, new = alerts.evaluate(sym, prices, state.get(sym), a.enter, a.exit)

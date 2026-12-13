@@ -351,3 +351,18 @@ def test_cli_alert_flow_state_and_retry(tmp_path, monkeypatch, capsys):
     assert cli.main(base + ["--webhook", "https://x.example/h"]) == 0
     assert len(sent) == 1 and alerts.load_state(st)["BTC-AUD"]["regime"] == "BEARISH"
     assert cli.main(base + ["--webhook", "https://x.example/h"]) == 0 and len(sent) == 1   # no repeat spam
+
+
+def test_fetch_pair_direct_passthrough_and_derived_zar(monkeypatch):
+    calls = []
+    usd = pd.Series([100.0, 110.0, 120.0, 130.0], index=pd.to_datetime(["2026-12-07", "2026-12-08", "2026-12-12", "2026-12-13"]))
+    fx = pd.Series([18.0, 19.0], index=pd.to_datetime(["2026-12-07", "2026-12-11"]))   # no weekend quotes
+    def fake(sym, start, end=None, **k):
+        calls.append(sym)
+        return {"BTC-USD": usd, "ZAR=X": fx, "BTC-AUD": usd}[sym]
+    monkeypatch.setattr(data, "fetch_prices", fake)
+    assert data.fetch_pair("BTC-AUD", "2026-01-01").equals(usd) and calls == ["BTC-AUD"]
+    zar = data.fetch_pair("BTC-ZAR", "2026-01-01")
+    assert calls[1:] == ["BTC-USD", "ZAR=X"]
+    assert zar.loc["2026-12-07"] == 100 * 18 and zar.loc["2026-12-08"] == 110 * 18        # ffilled FX
+    assert zar.loc["2026-12-12"] == 120 * 19 and zar.loc["2026-12-13"] == 130 * 19
