@@ -1,5 +1,7 @@
 # btc-ta-lab
 
+**Portfolio write-up:** https://masukundani-png.github.io/projects.html (see *Bitcoin trading-rule lab*)
+
 A practical toolkit built from *Masuku & Gopane (2022), "Technical trading rules' profitability and dynamic risk premiums of cryptocurrency exchange rates", JCMS 6(1)*.
 Point it at any Bitcoin price series (BTC/AUD, BTC/EUR, BTC/JPY, BTC/ZAR, BTC/USD…) and it answers the paper's question — **do moving-average rules beat buy-and-hold, and does that survive risk adjustment?** — then tells you what the rules say *today*.
 
